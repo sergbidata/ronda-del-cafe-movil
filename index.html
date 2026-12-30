@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>La ronda del café</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ronda café">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M10 22h38v16a17 17 0 0 1-17 17h-4a17 17 0 0 1-17-17z' fill='%230f766e'/%3E%3Cpath d='M46 28h5a8 8 0 0 1 0 16h-6M22 6v10M36 6v10' fill='none' stroke='%230f766e' stroke-width='5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap">
+<style>
+/* Layout: historial (calendario) a la izquierda, marcador a la derecha; apuntar y gente debajo; gasto al final, a todo el ancho. Una columna en móvil. */
+:root{
+  --bg:#eef7f4; --card:#ffffff; --ink:#2d231f; --muted:#6c625d; --line:#dcebe6;
+  --accent:#0f766e; --on-accent:#ffffff; --soft:#dff1ec;
+  --sun:#ffd873; --on-sun:#3d2c05;
+  --plus:#1f8a4c; --minus:#d1495b; --err:#b4233a;
+  --display:'Fredoka','Trebuchet MS',sans-serif; --body:'Nunito','Segoe UI',sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#12201d; --card:#1b2d29; --ink:#f3ece7; --muted:#a9b8b3; --line:#2d433e;
+  --accent:#4fc3b4; --on-accent:#08201c; --soft:#24403a;
+  --sun:#f3c654; --on-sun:#2c1f02;
+  --plus:#5fd08c; --minus:#ff8795; --err:#ff9aa6; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#12201d; --card:#1b2d29; --ink:#f3ece7; --muted:#a9b8b3; --line:#2d433e;
+  --accent:#4fc3b4; --on-accent:#08201c; --soft:#24403a;
+  --sun:#f3c654; --on-sun:#2c1f02;
+  --plus:#5fd08c; --minus:#ff8795; --err:#ff9aa6; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--body)}
+.wrap{max-width:1040px;margin:0 auto;padding-block:24px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+h1{font-size:2rem;line-height:1.15}
+h2{font-size:1.25rem}
+p{margin:0}
+.muted{color:var(--muted);font-size:.9rem}
+header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:20px}
+.turn{display:flex;gap:12px;align-items:center;background:var(--sun);color:var(--on-sun);border-radius:18px;padding:12px 18px;font-weight:700;max-width:460px}
+.turn b{font-family:var(--display);font-size:1.15rem}
+.turn small{display:block;font-weight:600;font-size:.82rem}
+.turn .avatar{box-shadow:0 0 0 2px #fff}
+.brand{display:flex;gap:14px;align-items:center}
+.logo{width:60px;height:60px;flex:none;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.logo .steam{stroke:var(--accent);stroke-width:3;animation:steam 2.4s ease-in-out infinite}
+.logo .steam:nth-of-type(2){animation-delay:.5s}
+.logo .steam:nth-of-type(3){animation-delay:1s}
+@keyframes steam{50%{transform:translateY(-3px);opacity:.35}}
+@media (prefers-reduced-motion:reduce){.logo .steam{animation:none}}
+.ico{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.card>h2{display:flex;gap:8px;align-items:center}
+.card>h2 .ico{color:var(--accent)}
+.drink{display:block;font-weight:600;font-size:.85rem;color:var(--accent)}
+.tag{background:var(--sun);color:var(--on-sun);border-radius:999px;padding:1px 8px;font-size:.72rem;white-space:nowrap}
+.list li.editor{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+.editor label,.editor .label{display:grid;gap:4px;font-weight:800;font-size:.9rem}
+.editor .label{margin-bottom:6px}
+.editor label.check{display:flex;gap:10px;align-items:flex-start;font-weight:700;font-size:.9rem}
+.editor label.check input{margin-top:3px;width:18px;height:18px;flex:none;accent-color:var(--accent)}
+.pick{display:flex;gap:6px;align-items:center;font-size:.85rem}
+.chips .swatch{width:38px;padding:0;background:var(--c);border:3px solid var(--card)}
+.chips .swatch[aria-pressed=true]{background:var(--c);border-color:var(--ink)}
+.notice{background:var(--soft);border-radius:12px;padding:12px 16px;margin-bottom:16px;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}
+@media (max-width:780px){.cols{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;min-width:0}
+.card>h2{margin-bottom:4px}
+
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-weight:700;min-height:38px}
+button:hover:not(:disabled){border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.danger{color:var(--err)}
+.small{font-size:.85rem;padding:4px 12px;min-height:32px}
+input[type=number]{width:8em}
+#price-input{width:7em;margin-left:8px}
+input[type=text],input[type=date],input[type=number]{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 12px;min-width:0;max-width:100%}
+
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;flex:none;color:#2d231f;background:var(--c)}
+.name{font-weight:800;overflow-wrap:anywhere}
+
+/* Marcador */
+.score{list-style:none;margin:14px 0 0;padding:0}
+.score li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+.balance{font-family:var(--display);font-weight:600;font-size:1.6rem;text-align:right;font-variant-numeric:tabular-nums;line-height:1.1}
+.balance small{display:block;font:600 .75rem var(--body);color:var(--muted)}
+.up{color:var(--plus)} .down{color:var(--minus)}
+.bar{grid-column:2 / -1;position:relative;height:10px;border-radius:5px;background:var(--soft)}
+.bar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:2px;background:var(--muted)}
+.bar i{position:absolute;top:0;bottom:0;border-radius:5px}
+.bar i.up{left:50%;background:var(--plus)} .bar i.down{right:50%;background:var(--minus)}
+
+/* Apuntar */
+fieldset{border:0;margin:16px 0 0;padding:0;min-width:0}
+legend{font-weight:800;margin-bottom:8px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--on-sun)}
+.cup{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:12px}
+.cup.on{background:var(--soft)}
+.cup .name{flex:1;min-width:0}
+.cup button{width:38px;padding:0;font-size:1.2rem}
+.cup output{width:1.6em;text-align:center;font-family:var(--display);font-size:1.2rem;font-variant-numeric:tabular-nums}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.save{margin-top:16px}
+.save .primary{flex:1;min-height:48px;font-size:1.05rem}
+
+/* Historial y gente */
+.list{list-style:none;margin:10px 0 0;padding:0}
+.list li{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.list .grow{flex:1 1 180px;min-width:0;overflow-wrap:anywhere}
+.addform{display:flex;gap:8px;margin-top:12px}
+.addform input{flex:1}
+.more{margin-top:10px}
+
+/* Calendario */
+.calhead{display:flex;gap:8px;align-items:center;margin:12px 0}
+.calhead b{flex:1;text-align:center;font-family:var(--display);font-weight:600;font-size:1.1rem}
+.calgrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:8px}
+.weekday{text-align:center;font-weight:800;font-size:.75rem;color:var(--muted)}
+.calgrid .day{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:54px;padding:4px 0;border-radius:10px;font-size:.85rem;font-variant-numeric:tabular-nums}
+.calgrid .day.has{background:var(--soft)}
+.calgrid .day.now{border:2px solid var(--accent)}
+.calgrid .day[aria-pressed=true]{background:var(--sun);color:var(--on-sun);border-color:var(--sun)}
+.calgrid .day.now[aria-pressed=true]{border-color:var(--accent)}
+.marks{display:flex;gap:1px;align-items:center;min-height:18px}
+.marks .avatar{width:18px;height:18px}
+.marks .ico{width:13px;height:13px;stroke-width:2.2}
+.extra{font-size:.7rem}
+.list li.daytitle{font-family:var(--display);font-weight:600;font-size:1.05rem}
+.list li.round{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.drinker{display:inline-flex;gap:6px;align-items:center;background:var(--soft);border-radius:999px;padding:3px 12px 3px 3px;font-weight:700;font-size:.85rem}
+.drinker .avatar{width:26px;height:26px}
+.drinker .ico{width:16px;height:16px}
+/* Gasto */
+h3{font-family:var(--display);font-weight:600;font-size:1.05rem;margin:0 0 8px}
+.tiles{display:flex;flex-wrap:wrap;gap:12px;margin:14px 0 20px}
+.tile{flex:1 1 180px;background:var(--soft);border-radius:12px;padding:10px 14px;font-weight:700;font-size:.85rem}
+.tile b{display:block;font-family:var(--display);font-weight:600;font-size:1.6rem;line-height:1.3}
+.spendgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:start}
+@media (max-width:780px){.spendgrid{grid-template-columns:minmax(0,1fr)}}
+.spendgrid>div{min-width:0}
+.hbars{list-style:none;margin:0;padding:0}
+.hbars li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 0;border-top:1px solid var(--line)}
+.hbars .amount{font-weight:800;font-variant-numeric:tabular-nums;text-align:right}
+.hbars .track,.hbars .muted{grid-column:1 / -1}
+.track i{display:block;height:12px;border-radius:0 4px 4px 0;background:var(--accent)}
+.months{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;text-align:center;font-size:.7rem;font-variant-numeric:tabular-nums}
+.months .col{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:170px;border-bottom:1px solid var(--muted);font-weight:800;white-space:nowrap}
+.months .col i{width:24px;max-width:100%;border-radius:4px 4px 0 0;background:var(--accent)}
+.months span{color:var(--muted);font-weight:700;padding-top:4px}
+/* Gráfico circular: colores fijos por orden de alta (paleta validada en claro y oscuro) */
+:root{--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263}}
+:root[data-theme="dark"]{--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263}
+.pie{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:center;margin-bottom:24px}
+@media (max-width:620px){.pie{grid-template-columns:minmax(0,1fr)}}
+.pie svg{width:100%;max-width:240px;height:auto;justify-self:center}
+.pie path,.pie circle{stroke:var(--card);stroke-width:2;cursor:pointer}
+.pie .dim{opacity:.25}
+.pie text{fill:var(--ink);text-anchor:middle;font:700 11px var(--body)}
+.pie text.big{font:600 20px var(--display)}
+.legend{display:grid;gap:6px;margin-bottom:10px}
+.legend button{display:grid;grid-template-columns:14px minmax(0,1fr) auto 4.2em;gap:10px;align-items:center;text-align:left;border-radius:12px;font-variant-numeric:tabular-nums}
+.legend button[aria-pressed=true]{background:var(--soft);border-color:var(--accent)}
+.legend i{width:14px;height:14px;border-radius:4px}
+.legend .pct{text-align:right;color:var(--muted)}
+@media (max-width:480px){.legend button{font-size:.82rem;gap:6px;padding-inline:10px;grid-template-columns:12px minmax(0,1fr) auto 3.6em}.legend i{width:12px;height:12px}}
+#toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 18px;font-weight:700;max-width:90vw;z-index:5}
+
+/* Móvil: una sección cada vez, con pestañas abajo. */
+#tabs{display:none}
+@media (max-width:780px){
+  body{padding-bottom:calc(72px + env(safe-area-inset-bottom,0px))}
+  .wrap{padding-block:calc(16px + env(safe-area-inset-top,0px)) 16px}
+  h1{font-size:1.6rem}
+  .logo{width:48px;height:48px}
+  .turn{width:100%}
+  .cols{display:contents}
+  [data-tab]:not(.on){display:none}
+  #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:4;background:var(--card);border-top:1px solid var(--line);padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px))}
+  #tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:56px;padding:0;border:0;border-radius:12px;font-size:.72rem;color:var(--muted)}
+  #tabs button[aria-current=page]{background:var(--soft);color:var(--accent)}
+  #toast{bottom:calc(84px + env(safe-area-inset-bottom,0px));width:max-content}
+}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <path class="steam" d="M20 6c-4 5 4 7 0 13"/><path class="steam" d="M31 4c-4 6 4 8 0 15"/><path class="steam" d="M42 6c-4 5 4 7 0 13"/>
+        <path d="M48 30h3a8 8 0 0 1 0 16h-5" style="stroke:var(--accent)" stroke-width="5"/>
+        <path d="M12 25h38v14a17 17 0 0 1-17 17h-4a17 17 0 0 1-17-17z" style="fill:var(--accent)"/>
+        <path d="M31 47c-6-4-9-7-7-11 2-3 5-2 7 1 2-3 5-4 7-1 2 4-1 7-7 11z" fill="#ffd873"/>
+      </svg>
+      <div>
+        <h1>La ronda del café</h1>
+        <p class="muted" id="totals">Quién paga, quién toma y cómo va cada cual</p>
+      </div>
+    </div>
+    <div class="turn" id="turn" hidden></div>
+  </header>
+
+  <div class="notice" id="notice" role="status">Cargando los datos…</div>
+
+  <div class="cols">
+    <section class="card" data-tab="historial" aria-labelledby="h-hist">
+      <h2 id="h-hist"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M7 7l1.5 14h7L17 7M8 7l1-4h6l1 4M7.7 12h8.6M8.2 16h7.6"/></svg>Historial</h2>
+      <div id="calendar"></div>
+      <ul class="list" id="history" aria-live="polite"></ul>
+      <div class="more" id="dayactions"></div>
+    </section>
+
+    <section class="card" data-tab="marcador" aria-labelledby="h-score">
+      <h2 id="h-score"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="7" ry="9.5" transform="rotate(35 12 12)"/><path d="M17 6c-1 5-8 3-6 7s-3 4-4 5"/></svg>Marcador</h2>
+      <p class="muted">Cafés pagados menos cafés tomados. En verde va por encima, en rojo por debajo.</p>
+      <ul class="score" id="score"></ul>
+    </section>
+  </div>
+
+  <div class="cols">
+    <section class="card" data-tab="apuntar" aria-labelledby="h-add" id="formcard">
+      <h2 id="h-add"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/></svg>Apuntar cafés</h2>
+      <div id="form"></div>
+    </section>
+
+    <section class="card" data-tab="gente" aria-labelledby="h-people">
+      <h2 id="h-people"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h9l-2 7h-4zM10 10h4l2 11H8zM16 5h3l-4 6"/></svg>Gente del café</h2>
+      <form class="addform" id="addform" autocomplete="off">
+        <input type="text" id="newname" maxlength="40" placeholder="Nombre de quien se une" aria-label="Nombre de quien se une">
+        <button class="primary" id="addbtn" type="submit">Añadir</button>
+      </form>
+      <ul class="list" id="people"></ul>
+    </section>
+  </div>
+
+  <section class="card" data-tab="gasto" aria-labelledby="h-spend">
+    <h2 id="h-spend"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6.5a7 7 0 1 0 0 11M4 10h9M4 14h9"/></svg>Gasto en café</h2>
+    <div id="spendnote"></div>
+    <div id="spend"></div>
+  </section>
+</div>
+<nav id="tabs" aria-label="Secciones">
+  <button type="button" data-act="tab" data-id="apuntar"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Apuntar</button>
+  <button type="button" data-act="tab" data-id="marcador"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-12"/></svg>Marcador</button>
+  <button type="button" data-act="tab" data-id="historial"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 11h16M8 3v5M16 3v5"/></svg>Historial</button>
+  <button type="button" data-act="tab" data-id="gente"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>Gente</button>
+  <button type="button" data-act="tab" data-id="gasto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6.5a7 7 0 1 0 0 11M4 10h9M4 14h9"/></svg>Gasto</button>
+</nav>
+<div id="toast" role="status" hidden></div>
+
+<script src="db.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+const cafes = n => plural(n, 'café', 'cafés');
+
+let db = null, canWrite = false, toastTimer = 0;
+const S = {
+  people: [], rounds: [], settings: [], loaded: { people: false, rounds: false },
+  priceDraft: null,   // texto del precio mientras se está cambiando
+  date: today(), dateTouched: false, payer: '', cups: {}, editing: '',
+  profile: '', draft: null, confirm: '', busy: false,
+  slice: '',   // persona elegida en el gráfico circular ('' = todos)
+  month: today().slice(0, 7), day: today(),  // lo que se ve en el calendario
+  tab: ''      // pestaña abierta en el móvil
+};
+
+/* ---------- Cálculos ---------- */
+const totalOf = cups => Object.values(cups || {}).reduce((a, n) => a + (Number(n) || 0), 0);
+
+const localDay = ms => { const d = new Date(ms || Date.now()); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+/* Un momento es el día de la ronda y, dentro del mismo día, cuándo se apuntó. */
+const compareMoment = (a, b) => a.date.localeCompare(b.date) || a.at - b.at;
+
+function stats(people, rounds) {
+  const blank = { paid: 0, taken: 0, lastPaid: null, firstSeen: null };
+  const m = new Map(people.map(p => [p.id, { ...p, ...blank, paid: p.prevPaid || 0, taken: p.prevTaken || 0 }]));
+  const get = id => {
+    if (!m.has(id)) m.set(id, { id, name: 'Persona borrada', active: false, createdAt: 0, drink: '', icon: 'taza', color: 7, ...blank });
+    return m.get(id);
+  };
+  for (const r of rounds) {
+    const when = { date: r.date, at: r.createdAt };
+    const payer = get(r.payer);
+    payer.paid += totalOf(r.cups);
+    if (!payer.lastPaid || compareMoment(when, payer.lastPaid) > 0) payer.lastPaid = when;
+    for (const [id, n] of Object.entries(r.cups || {})) get(id).taken += Number(n) || 0;
+    for (const id of [r.payer, ...Object.keys(r.cups || {})]) {
+      const p = get(id);
+      if (!p.firstSeen || compareMoment(when, p.firstSeen) < 0) p.firstSeen = when;
+    }
+  }
+  /* "since": desde cuándo está sin pagar. Si sus pagos son solo del Excel, desde antes que cualquier ronda
+     (fecha vacía). Quien nunca ha pagado, desde su primer café (o desde que se unió). */
+  return [...m.values()].map(p => ({
+    ...p, balance: p.paid - p.taken,
+    since: p.lastPaid || (p.prevPaid ? { date: '', at: 0 } : p.firstSeen || { date: localDay(p.createdAt), at: p.createdAt })
+  }));
+}
+
+/* Primero quien lleva más tiempo sin pagar. */
+const waitOrder = (a, b) => compareMoment(a.since, b.since) || a.createdAt - b.createdAt || a.name.localeCompare(b.name, 'es');
+
+/* Le toca a quien tiene el saldo más bajo; en empate, a quien lleva más tiempo sin pagar. */
+/* Los invitados externos no juegan: nunca les toca pagar. */
+const payOrder = list => list.filter(p => p.active && !p.guest).sort((a, b) => a.balance - b.balance || waitOrder(a, b));
+
+/* ---------- Pintado ---------- */
+const byName = (a, b) => a.name.localeCompare(b.name, 'es');
+const nameOf = id => (S.people.find(p => p.id === id) || { name: 'Persona borrada' }).name;
+/* Iconos de café que puede elegir cada persona. */
+const ICONS = {
+  taza: ['Taza', '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>'],
+  solo: ['Café solo', '<path d="M6 11h10v2a5 5 0 0 1-10 0zM16 12h1a2 2 0 0 1 0 4h-1.5M4 21h15M11 5v3"/>'],
+  leche: ['Con leche', '<path d="M6 4h12l-1.5 17h-9zM6.6 10c2-1.500 4 1.500 6 0s3.500-1 4.800 0"/>'],
+  llevar: ['Para llevar', '<path d="M5 7h14M7 7l1.500 14h7L17 7M8 7l1-4h6l1 4M7.700 12h8.600M8.200 16h7.600"/>'],
+  cafetera: ['Cafetera', '<path d="M7 3h9l-2 7h-4zM10 10h4l2 11H8zM16 5h3l-4 6"/>'],
+  grano: ['Grano', '<ellipse cx="12" cy="12" rx="7" ry="9.500" transform="rotate(35 12 12)"/><path d="M17 6c-1 5-8 3-6 7s-3 4-4 5"/>'],
+  infusion: ['Infusión', '<path d="M4 9h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 11h1.500a2.500 2.500 0 0 1 0 5H17M10 9V4h4M8.500 12h3.500v4H8.500z"/>']
+};
+const COLORS = [['Coral', '#ffb4a2'], ['Amarillo', '#ffd873'], ['Verde', '#b8e29a'], ['Menta', '#9fe3d5'],
+  ['Azul', '#a9d3ff'], ['Lila', '#c9bcff'], ['Rosa', '#ffbfe0'], ['Canela', '#d9c2a7']];
+const defaultColor = name => { let h = 0; for (const c of name) h = (h * 31 + c.charCodeAt(0)) % COLORS.length; return h; };
+const icon = key => `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">${(ICONS[key] || ICONS.taza)[1]}</svg>`;
+const avatar = p => `<span class="avatar" style="--c:${(COLORS[p.color] || COLORS[7])[1]}" aria-hidden="true">${icon(p.icon)}</span>`;
+const shortDate = iso => {
+  const d = new Date(iso + 'T12:00:00');
+  return isNaN(d) ? iso : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long' });
+};
+const signed = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
+const listNames = names => names.length < 2 ? names.join('') : names.slice(0, -1).join(', ') + ' y ' + names[names.length - 1];
+
+/* Explica por qué le toca a esa persona. */
+function turnReason(order) {
+  const next = order[0];
+  const tied = order.slice(1).filter(p => p.balance === next.balance);
+  if (!tied.length) return `Tiene el saldo más bajo (${signed(next.balance)}).`;
+  const start = `Empate a ${signed(next.balance)} con ${listNames(tied.map(p => p.name))}.`;
+  if (!next.since.date) return tied[0].since.date
+    ? `${start} No ha pagado desde que se anotaron los cafés de antes.`
+    : `${start} Nadie del empate ha pagado en la app: va por orden de alta.`;
+  if (next.since.date === tied[0].since.date) return `${start} Esperan desde el mismo día y su turno se apuntó antes.`;
+  return next.lastPaid
+    ? `${start} Lleva más tiempo sin pagar: desde el ${shortDate(next.since.date)}.`
+    : `${start} Todavía no ha pagado y espera desde el ${shortDate(next.since.date)}.`;
+}
+const longDate = iso => {
+  const d = new Date(iso + 'T12:00:00');
+  return isNaN(d) ? iso : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+};
+const off = () => (canWrite && !S.busy ? '' : 'disabled');
+const ready = () => S.loaded.people && S.loaded.rounds;
+
+function render() {
+  const active = document.activeElement;
+  const focused = active && active.dataset.k;
+  const caret = active && active.type === 'text' ? [active.selectionStart, active.selectionEnd] : null;
+  const list = stats(S.people, S.rounds);
+  renderHeader(list);
+  renderScore(list);
+  renderForm();
+  renderHistory();
+  renderPeople();
+  renderSpend();
+  renderTabs();
+  $('newname').disabled = !canWrite;
+  $('addbtn').disabled = !canWrite || S.busy;
+  if (focused) {
+    const el = document.querySelector(`[data-k="${CSS.escape(focused)}"]`);
+    if (el) { el.focus(); if (caret) el.setSelectionRange(...caret); }
+  }
+}
+
+/* La primera vez se abre «Gente», porque sin nadie no hay nada que apuntar. */
+function renderTabs() {
+  if (!S.tab && ready()) S.tab = S.people.length ? 'apuntar' : 'gente';
+  document.querySelectorAll('[data-tab]').forEach(el => el.classList.toggle('on', el.dataset.tab === S.tab));
+  document.querySelectorAll('#tabs button').forEach(b => {
+    if (b.dataset.id === S.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  });
+}
+
+const hasPrev = () => S.people.some(p => p.prevPaid || p.prevTaken);
+const showTurn = order => ready() && order.length > 1 && (S.rounds.length > 0 || hasPrev());
+
+function renderHeader(list) {
+  const total = S.rounds.reduce((a, r) => a + totalOf(r.cups), 0);
+  $('totals').textContent = S.rounds.length
+    ? `${cafes(total)} apuntados en ${plural(S.rounds.length, 'ronda', 'rondas')}${hasPrev() ? ', además de los de antes' : ''}`
+    : hasPrev() ? 'Con los cafés de antes de usar la app' : 'Quién paga, quién toma y cómo va cada cual';
+  const order = payOrder(list);
+  const show = showTurn(order);
+  $('turn').hidden = !show;
+  if (show) $('turn').innerHTML = `${avatar(order[0])}<div><div>Le toca pagar a <b>${esc(order[0].name)}</b></div><small>${esc(turnReason(order))}</small></div>`;
+}
+
+function renderScore(list) {
+  const order = payOrder(list);
+  const nextId = showTurn(order) ? order[0].id : '';
+  /* En los empates, quien lleva más tiempo sin pagar queda más abajo. */
+  const rows = list.filter(p => !p.guest && (p.active || p.balance !== 0))
+    .sort((a, b) => b.balance - a.balance || waitOrder(b, a));
+  if (!rows.length) {
+    $('score').innerHTML = `<li style="display:block" class="muted">${ready() ? 'Aún no hay nadie. Añade a la gente en «Gente del café» y aquí saldrá su contador.' : 'Aquí saldrá el contador de cada persona.'}</li>`;
+    return;
+  }
+  /* Lo que toman los invitados ya cuenta como pagado a quien los invitó; aquí solo se anota aparte. */
+  const guestCups = list.filter(p => p.guest).reduce((a, p) => a + p.taken, 0);
+  const max = Math.max(1, ...rows.map(p => Math.abs(p.balance)));
+  $('score').innerHTML = rows.map(p => {
+    const cls = p.balance > 0 ? 'up' : p.balance < 0 ? 'down' : '';
+    const word = p.balance > 0 ? 'por encima' : p.balance < 0 ? 'por debajo' : 'en paz';
+    return `<li>
+      ${avatar(p)}
+      <div><div class="name">${esc(p.name)}${p.id === nextId ? ' <span class="tag">Le toca</span>' : ''}</div>
+        ${p.drink ? `<div class="drink">${esc(p.drink)}</div>` : ''}
+        <div class="muted">Pagados ${p.paid} · Tomados ${p.taken} · ${p.lastPaid ? 'Último pago: ' + esc(shortDate(p.lastPaid.date)) : p.prevPaid ? 'Sin pagos en la app' : 'Aún no ha pagado'}${p.active ? '' : ' · ya no viene'}</div></div>
+      <div class="balance ${cls}">${p.balance > 0 ? '+' : ''}${p.balance}<small>${word}</small></div>
+      <div class="bar" aria-hidden="true">${cls ? `<i class="${cls}" style="width:${Math.abs(p.balance) / max * 50}%"></i>` : ''}</div>
+    </li>`;
+  }).join('') + (guestCups ? `<li style="display:block" class="muted">Invitados externos: ${cafes(guestCups)}. No juegan, pero cada café que toman suma como pagado a quien los invitó.</li>` : '');
+}
+
+function renderForm() {
+  const inForm = id => id === S.payer || S.cups[id] > 0;
+  const people = S.people.filter(p => p.active || (S.editing && inForm(p.id))).sort(byName);
+  if (!people.length) {
+    $('form').innerHTML = '<p class="muted">Cuando haya gente añadida podrás apuntar la primera ronda.</p>';
+    return;
+  }
+  const total = totalOf(S.cups);
+  const valid = S.payer && total > 0 && S.date;
+  $('form').innerHTML = `
+    ${S.editing ? '<p class="muted">Estás corrigiendo una ronda ya guardada.</p>' : ''}
+    <fieldset><legend>Día</legend>
+      <input type="date" id="date" data-k="date" value="${esc(S.date)}" aria-label="Día" ${off()}>
+    </fieldset>
+    <fieldset><legend>¿Quién paga?</legend>
+      <div class="chips">${people.filter(p => !p.guest || p.id === S.payer).map(p => `<button type="button" data-act="payer" data-id="${esc(p.id)}" data-k="payer-${esc(p.id)}" aria-pressed="${S.payer === p.id}" ${off()}>${esc(p.name)}</button>`).join('')}</div>
+    </fieldset>
+    <fieldset><legend>¿Quién toma café?</legend>
+      <p class="muted">Incluye también a quien paga, si toma uno.</p>
+      <div class="row" style="margin:8px 0">
+        <button type="button" class="small" data-act="all" data-k="all" ${off()}>Uno a cada uno</button>
+        <button type="button" class="small" data-act="none" data-k="none" ${off()}>Borrar selección</button>
+      </div>
+      ${people.map(p => {
+        const n = S.cups[p.id] || 0;
+        return `<div class="cup ${n ? 'on' : ''}">${avatar(p)}<span class="name">${esc(p.name)}${p.guest ? ' <span class="tag">Invitado</span>' : ''}${p.drink ? `<span class="drink">${esc(p.drink)}</span>` : ''}</span>
+          <button type="button" data-act="dec" data-id="${esc(p.id)}" data-k="dec-${esc(p.id)}" aria-label="Quitar un café a ${esc(p.name)}" ${n ? off() : 'disabled'}>−</button>
+          <output>${n}</output>
+          <button type="button" data-act="inc" data-id="${esc(p.id)}" data-k="inc-${esc(p.id)}" aria-label="Sumar un café a ${esc(p.name)}" ${off()}>+</button></div>`;
+      }).join('')}
+    </fieldset>
+    <div class="row save">
+      <button type="button" class="primary" data-act="save" data-k="save" ${valid ? off() : 'disabled'}>${
+        S.busy ? 'Guardando…' : valid ? `${S.editing ? 'Guardar cambios' : 'Guardar'}: ${esc(nameOf(S.payer))} paga ${cafes(total)}`
+        : !S.payer ? 'Elige quién paga' : !total ? 'Suma al menos un café' : 'Elige el día'}</button>
+      ${S.editing ? '<button type="button" data-act="cancel-edit" data-k="cancel-edit">Cancelar</button>' : ''}
+    </div>`;
+}
+
+const personOf = id => S.people.find(p => p.id === id) || { name: 'Persona borrada', icon: 'taza', color: 7 };
+const shiftMonth = (month, n) => {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+};
+
+function renderCalendar() {
+  const [y, m] = S.month.split('-').map(Number);
+  const label = new Date(y, m - 1, 1).toLocaleDateString('es-ES', { month: 'long', year: 'numeric' });
+  const blanks = (new Date(y, m - 1, 1).getDay() + 6) % 7;   // la semana empieza en lunes
+  const length = new Date(y, m, 0).getDate();
+  const inMonth = S.rounds.filter(r => r.date.startsWith(S.month + '-')).sort((a, b) => a.createdAt - b.createdAt);
+  const cups = inMonth.reduce((a, r) => a + totalOf(r.cups), 0);
+
+  const cells = Array.from({ length }, (_, i) => {
+    const iso = `${S.month}-${String(i + 1).padStart(2, '0')}`;
+    const rounds = inMonth.filter(r => r.date === iso);
+    const payers = [...new Set(rounds.map(r => r.payer))];
+    const what = rounds.length ? 'pagó ' + listNames(payers.map(nameOf)) : 'sin cafés';
+    const marks = payers.slice(0, payers.length > 2 ? 1 : 2).map(id => avatar(personOf(id))).join('')
+      + (payers.length > 2 ? `<span class="extra">+${payers.length - 1}</span>` : '');
+    return `<button type="button" class="day${rounds.length ? ' has' : ''}${iso === today() ? ' now' : ''}" data-act="day" data-id="${iso}" data-k="day-${iso}"
+      aria-pressed="${S.day === iso}" aria-label="${esc(shortDate(iso) + ': ' + what)}"><span>${i + 1}</span><span class="marks">${marks}</span></button>`;
+  });
+
+  $('calendar').innerHTML = `
+    <div class="calhead">
+      <button type="button" class="small" data-act="month" data-id="-1" data-k="prev" aria-label="Mes anterior">‹</button>
+      <b>${esc(label.charAt(0).toUpperCase() + label.slice(1))}</b>
+      <button type="button" class="small" data-act="month" data-id="1" data-k="next" aria-label="Mes siguiente">›</button>
+      <button type="button" class="small" data-act="cal-today" data-k="cal-today">Hoy</button>
+    </div>
+    <div class="calgrid">
+      ${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(d => `<span class="weekday" aria-hidden="true">${d}</span>`).join('')}
+      ${'<span></span>'.repeat(blanks)}${cells.join('')}
+    </div>
+    <p class="muted">${inMonth.length ? `Este mes: ${cafes(cups)} en ${plural(inMonth.length, 'ronda', 'rondas')}. El icono de cada día es quien pagó.` : 'Este mes no hay cafés apuntados.'}</p>`;
+}
+
+/* Detalle del día marcado en el calendario. */
+function renderHistory() {
+  renderCalendar();
+  if (!S.day) {
+    $('history').innerHTML = '<li class="muted">Pulsa un día para ver quién pagó y quién tomó café.</li>';
+    $('dayactions').innerHTML = '';
+    return;
+  }
+  const rounds = S.rounds.filter(r => r.date === S.day).sort((a, b) => a.createdAt - b.createdAt);
+  const title = longDate(S.day);
+  $('history').innerHTML = `<li class="daytitle">${esc(title.charAt(0).toUpperCase() + title.slice(1))}</li>` + (rounds.length ? rounds.map(r => {
+    const asking = S.confirm === 'r:' + r.id;
+    const k = esc(r.id);
+    const payer = personOf(r.payer);
+    const drinkers = Object.entries(r.cups || {}).map(([id, n]) =>
+      `<span class="drinker">${avatar(personOf(id))}${esc(nameOf(id))}${n > 1 ? ` ×${Number(n)}` : ''}</span>`).join('');
+    return `<li class="round">
+      <div class="row">${avatar(payer)}<div><span class="name">${esc(payer.name)}</span> pagó ${cafes(totalOf(r.cups))}</div></div>
+      <div><div class="muted">Tomaron:</div><div class="chips">${drinkers}</div></div>
+      <div class="row">${asking
+        ? `<button class="small danger" data-act="del-round" data-id="${k}" data-k="del-${k}" ${off()}>Sí, borrar</button><button class="small" data-act="no" data-k="no-${k}">No</button>`
+        : `<button class="small" data-act="edit-round" data-id="${k}" data-k="edit-${k}" ${off()}>Corregir</button><button class="small danger" data-act="ask" data-id="r:${k}" data-k="ask-${k}" ${off()}>Borrar</button>`}</div>
+    </li>`;
+  }).join('') : '<li class="muted">Este día no hay cafés apuntados.</li>');
+  $('dayactions').innerHTML = `<button type="button" class="small" data-act="add-day" data-k="add-day" ${off()}>Apuntar cafés en este día</button>`;
+}
+
+function renderPeople() {
+  const people = S.people.slice().sort((a, b) => (b.active - a.active) || byName(a, b));
+  const used = new Set(S.rounds.flatMap(r => [r.payer, ...Object.keys(r.cups || {})]));
+  $('people').innerHTML = people.map(p => {
+    const k = esc(p.id);
+    if (S.profile === p.id) return profileEditor();
+    const asking = S.confirm === 'p:' + p.id;
+    return `<li>${avatar(p)}<span class="grow"><span class="name">${esc(p.name)}</span>${p.guest ? ' <span class="tag">Invitado</span>' : ''}${p.active ? '' : ' <span class="muted">· ya no viene</span>'}${p.drink ? `<span class="drink">${esc(p.drink)}</span>` : ''}</span>
+      <div class="row">${asking
+        ? `<button class="small danger" data-act="del-person" data-id="${k}" data-k="delp-${k}" ${off()}>Sí, eliminar</button><button class="small" data-act="no" data-k="nop-${k}">No</button>`
+        : `<button class="small" data-act="profile" data-id="${k}" data-k="ren-${k}" ${off()}>Personalizar</button>
+           <button class="small" data-act="toggle" data-id="${k}" data-k="tog-${k}" ${off()}>${p.active ? 'Ya no viene' : 'Vuelve'}</button>
+           ${used.has(p.id) || p.prevPaid || p.prevTaken || !S.loaded.rounds ? '' : `<button class="small danger" data-act="ask" data-id="p:${k}" data-k="askp-${k}" ${off()}>Eliminar</button>`}`}</div></li>`;
+  }).join('');
+}
+
+function profileEditor() {
+  const d = S.draft;
+  return `<li class="editor">
+    <div class="row">${avatar(d)}<b>Personaliza su ficha</b></div>
+    <label>Nombre<input type="text" data-draft="name" data-k="ed-name" id="ed-name" maxlength="40" value="${esc(d.name)}"></label>
+    <label>Su café de siempre<input type="text" data-draft="drink" data-k="ed-drink" maxlength="40" value="${esc(d.drink)}" placeholder="Ej.: cortado con leche de avena"></label>
+    <div><div class="label">Icono</div><div class="chips">${Object.entries(ICONS).map(([key, [label]]) =>
+      `<button type="button" class="pick" data-act="pick-icon" data-id="${key}" data-k="icon-${key}" aria-pressed="${d.icon === key}">${icon(key)}<span>${label}</span></button>`).join('')}</div></div>
+    <div><div class="label">Color</div><div class="chips">${COLORS.map(([label, hex], i) =>
+      `<button type="button" class="swatch" style="--c:${hex}" data-act="pick-color" data-id="${i}" data-k="color-${i}" aria-label="${label}" title="${label}" aria-pressed="${d.color === i}"></button>`).join('')}</div></div>
+    <label class="check"><input type="checkbox" data-check="guest" data-k="ed-guest" ${d.guest ? 'checked' : ''}><span>Es un invitado externo: toma cafés que paga otra persona, pero no entra en el turno ni en el marcador</span></label>
+    <div><div class="label">Cafés de antes de usar la app</div><div class="row">${[['prevPaid', 'Pagados'], ['prevTaken', 'Tomados']].map(([key, label]) =>
+      `<label>${label}<input type="number" min="0" max="100000" step="1" inputmode="numeric" data-draft="${key}" data-k="ed-${key}" value="${esc(d[key])}"></label>`).join('')}</div></div>
+    <div class="row"><button class="primary" data-act="profile-ok" data-k="profile-ok" ${off()}>Guardar ficha</button><button data-act="profile-no" data-k="profile-no">Cancelar</button></div>
+  </li>`;
+}
+
+/* ---------- Gasto ---------- */
+const BASE_PRICE = 180;   // céntimos: vale mientras no se cambie desde la página
+const money = cents => (cents / 100).toLocaleString('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' });
+const currentPrice = () => Number(S.settings.find(s => s.id === 'price')?.cents) || BASE_PRICE;
+
+/* Reparto de lo pagado. Se elige una persona en la lista o en el propio círculo. */
+function pieChart(rows, total) {
+  /* El color va con la persona (orden de alta), no con su puesto. A partir de la novena, en gris. */
+  const joined = S.people.slice().sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id));
+  const colorOf = id => {
+    const i = joined.findIndex(p => p.id === id);
+    return i >= 0 && i < 8 ? `var(--s${i + 1})` : 'var(--muted)';
+  };
+  const order = id => { const i = joined.findIndex(p => p.id === id); return i < 0 ? joined.length : i; };
+  const people = rows.slice().sort((a, b) => order(a.id) - order(b.id));
+  const chosen = people.find(p => p.id === S.slice);
+  const share = cents => (total ? cents / total * 100 : 0).toLocaleString('es-ES', { maximumFractionDigits: 1 }) + ' %';
+  const point = (r, turn) => `${(100 + r * Math.sin(turn * 2 * Math.PI)).toFixed(2)} ${(100 - r * Math.cos(turn * 2 * Math.PI)).toFixed(2)}`;
+  let from = 0;
+  const slices = people.filter(p => p.paidC > 0).map(p => {
+    const to = from + p.paidC / total, large = to - from > .5 ? 1 : 0;
+    const attrs = `data-act="slice" data-id="${esc(p.id)}"${chosen && chosen.id !== p.id ? ' class="dim"' : ''}`;
+    const title = `<title>${esc(p.name)}: ${money(p.paidC)} (${share(p.paidC)})</title>`;
+    const shape = p.paidC === total
+      ? `<circle cx="100" cy="100" r="78" ${attrs} style="fill:none;stroke:${colorOf(p.id)};stroke-width:36">${title}</circle>`
+      : `<path ${attrs} style="fill:${colorOf(p.id)}" d="M${point(96, from)}A96 96 0 ${large} 1 ${point(96, to)}L${point(60, to)}A60 60 0 ${large} 0 ${point(60, from)}Z">${title}</path>`;
+    from = to;
+    return shape;
+  }).join('');
+  /* Sin nada pagado todavía, un anillo vacío. */
+  const ring = total ? slices : '<circle cx="100" cy="100" r="78" style="fill:none;stroke:var(--soft);stroke-width:36;cursor:default"/>';
+  const centre = chosen
+    ?`<text x="100" y="84">${esc(chosen.name.split(' ')[0])}</text><text class="big" x="100" y="108">${money(chosen.paidC)}</text><text x="100" y="126">${share(chosen.paidC)}</text>`
+    : `<text class="big" x="100" y="103">${money(total)}</text><text x="100" y="121">en total</text>`;
+  const key = (id, color, name, cents) => `<button type="button" data-act="slice" data-id="${esc(id)}" data-k="slice-${esc(id)}" aria-pressed="${(chosen ? chosen.id : '') === id}">
+    <i style="background:${color}"></i><span class="name">${esc(name)}</span><span>${money(cents)}</span><span class="pct">${share(cents)}</span></button>`;
+  const detail = chosen
+    ? `${esc(chosen.name)} ha pagado ${cafes(chosen.paid)} (${money(chosen.paidC)}) y ha tomado ${cafes(chosen.taken)} (${money(chosen.takenC)}): ${chosen.balanceC > 0 ? `ha puesto ${money(chosen.balanceC)} de más` : chosen.balanceC < 0 ? `le faltan ${money(-chosen.balanceC)} por poner` : 'está en paz'}.`
+    : 'Pulsa un nombre o un trozo del círculo para ver su detalle.';
+  return `<h3>Reparto de lo pagado</h3>
+    <div class="pie">
+      <svg viewBox="0 0 200 200" role="img" aria-label="Reparto de lo pagado entre cada persona">${ring}${centre}</svg>
+      <div>
+        <div class="legend">${key('', 'var(--accent)', 'Todos', total)}${people.map(p => key(p.id, colorOf(p.id), p.name, p.paidC)).join('')}</div>
+        <p class="muted" aria-live="polite">${detail}</p>
+      </div>
+    </div>`;
+}
+
+/* El gasto solo cuenta las rondas apuntadas aquí: los cafés de antes pudieron pagarse
+   a otros precios y sirven únicamente para saber a quién le toca. */
+function renderPrice() {
+  const price = money(currentPrice());
+  const note = 'Solo cuenta las rondas apuntadas en la app, no los cafés de antes.';
+  $('spendnote').innerHTML = S.priceDraft === null
+    ? `<div class="row"><span>A <b>${price}</b> el café.</span><button type="button" class="small" data-act="price-edit" data-k="price-edit" ${off()}>Cambiar precio</button></div>
+       <p class="muted">${note}</p>`
+    : `<div class="row"><label>Precio del café (€)<input type="text" inputmode="decimal" maxlength="6" data-price data-k="price-input" id="price-input" value="${esc(S.priceDraft)}"></label>
+         <button type="button" class="small primary" data-act="price-ok" data-k="price-ok" ${off()}>Guardar precio</button>
+         <button type="button" class="small" data-act="price-no" data-k="price-no">Cancelar</button></div>
+       <p class="muted">El precio nuevo vale para las rondas que se apunten a partir de ahora; las ya apuntadas conservan el suyo. ${note}</p>`;
+}
+
+function renderSpend() {
+  renderPrice();
+  const people = S.people.map(p => ({ ...p, prevPaid: 0, prevTaken: 0 }));
+  const own = stats(people, S.rounds);
+  /* El mismo reparto en céntimos: cada ronda, al precio que tenía. */
+  const priced = S.rounds.map(r => ({ ...r, cups: Object.fromEntries(Object.entries(r.cups).map(([id, n]) => [id, n * r.price])) }));
+  const cents = new Map(stats(people, priced).map(p => [p.id, p]));
+  own.forEach(p => { const c = cents.get(p.id); p.paidC = c.paid; p.takenC = c.taken; p.balanceC = c.balance; });
+  const sum = (list, key) => list.reduce((a, p) => a + p[key], 0);
+  const guests = own.filter(p => p.guest);
+  const rows = own.filter(p => !p.guest && (p.active || p.paid || p.taken)).sort((a, b) => b.paidC - a.paidC || byName(a, b));
+  if (!ready() || !rows.length) {
+    $('spend').innerHTML = '<p class="muted">Aquí saldrá el gasto.</p>';
+    return;
+  }
+  const total = sum(rows, 'paid'), totalC = sum(rows, 'paidC');
+  const byMonth = new Map();     // mes -> { cups, cents }
+  for (const r of S.rounds) {
+    const key = r.date.slice(0, 7), m = byMonth.get(key) || { cups: 0, cents: 0 };
+    byMonth.set(key, { cups: m.cups + totalOf(r.cups), cents: m.cents + totalOf(r.cups) * r.price });
+  }
+  const monthOf = m => byMonth.get(m) || { cups: 0, cents: 0 };
+  const now = today().slice(0, 7);
+  const last = [now, ...byMonth.keys()].sort().pop();
+  const months = [-5, -4, -3, -2, -1, 0].map(n => shiftMonth(last, n));
+  const monthName = (m, options) => new Date(m + '-15T12:00:00').toLocaleDateString('es-ES', options);
+  const maxPaid = Math.max(1, ...rows.map(p => p.paidC));
+  const maxMonth = Math.max(1, ...months.map(m => monthOf(m).cents));
+  const tile = (label, cents, detail) => `<div class="tile">${label}<b>${money(cents)}</b><div class="muted">${detail}</div></div>`;
+
+  $('spend').innerHTML = `
+    <div class="tiles">
+      ${tile('Gastado en total', totalC, `${cafes(total)} pagados`)}
+      ${tile('Este mes', monthOf(now).cents, `${cafes(monthOf(now).cups)} apuntados`)}
+      ${guests.length ? tile('Invitados externos', sum(guests, 'takenC'), `${cafes(sum(guests, 'taken'))}, ya incluidos en lo pagado`) : ''}
+    </div>
+    ${pieChart(rows, totalC)}
+    <div class="spendgrid">
+      <div>
+        <h3>Lo que ha pagado cada uno</h3>
+        <ul class="hbars">${rows.map(p => `<li>
+          <span class="name">${esc(p.name)}</span><span class="amount">${money(p.paidC)}</span>
+          <span class="track" aria-hidden="true"><i style="width:${p.paidC / maxPaid * 100}%"></i></span>
+          <span class="muted">Ha tomado ${money(p.takenC)} · ${p.balanceC > 0 ? `ha puesto ${money(p.balanceC)} de más` : p.balanceC < 0 ? `le faltan ${money(-p.balanceC)} por poner` : 'en paz'}</span>
+        </li>`).join('')}</ul>
+      </div>
+      <div>
+        <h3>Gasto por mes</h3>
+        ${S.rounds.length ? `<div class="months">${months.map(m => {
+          const { cups, cents } = monthOf(m);
+          const label = `${monthName(m, { month: 'long', year: 'numeric' })}: ${money(cents)}, ${cafes(cups)}`;
+          return `<div class="col" role="img" aria-label="${label}" title="${label}">${cups ? `${money(cents)}<i style="height:${Math.max(3, cents / maxMonth * 130)}px"></i>` : ''}</div>`;
+        }).join('')}${months.map(m => `<span aria-hidden="true">${monthName(m, { month: 'short' })}</span>`).join('')}</div>
+        <p class="muted">Últimos 6 meses.</p>`
+        : '<p class="muted">Aparecerá cuando apuntéis la primera ronda.</p>'}
+      </div>
+    </div>`;
+}
+
+/* ---------- Acciones ---------- */
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500);
+}
+
+async function write(fn, done) {
+  if (!db || !canWrite || S.busy) return false;
+  S.busy = true; render();
+  let ok = false;
+  try { await fn(); ok = true; if (done) toast(done); }
+  catch (e) {
+    toast((e && e.userMessage) || 'No se ha podido guardar. Revisa la conexión e inténtalo otra vez.');
+  }
+  S.busy = false; render();
+  return ok;
+}
+
+function resetForm() {
+  S.editing = ''; S.payer = ''; S.cups = {}; S.date = today(); S.dateTouched = false;
+}
+
+async function saveRound() {
+  const cups = Object.fromEntries(Object.entries(S.cups).filter(([, n]) => n > 0));
+  if (!S.payer || !totalOf(cups) || !S.date) return;
+  const old = S.rounds.find(r => r.id === S.editing);
+  const data = { date: S.date, payer: S.payer, cups, createdAt: old ? old.createdAt : Date.now() };
+  const msg = S.editing ? 'Ronda corregida' : `Apuntado: ${nameOf(S.payer)} paga ${cafes(totalOf(cups))}`;
+  const ref = S.editing ? db.doc('rounds/' + S.editing) : db.collection('rounds').doc();
+  if (await write(() => ref.set(data), msg)) {
+    S.day = data.date; S.month = data.date.slice(0, 7);   // el calendario muestra lo recién guardado
+    resetForm(); render();
+  }
+}
+
+const nameTaken = (name, exceptId) => S.people.some(p => p.id !== exceptId && p.name.toLocaleLowerCase('es') === name.toLocaleLowerCase('es'));
+
+async function saveProfile() {
+  const id = S.profile, name = S.draft.name.trim();
+  if (!name) return toast('Escribe un nombre.');
+  if (nameTaken(name, id)) return toast('Ya hay alguien con ese nombre.');
+  const prevPaid = Number(S.draft.prevPaid), prevTaken = Number(S.draft.prevTaken);
+  if (![prevPaid, prevTaken].every(n => Number.isInteger(n) && n >= 0 && n <= 100000)) return toast('Los cafés de antes tienen que ser números enteros.');
+  const change = { name, drink: S.draft.drink.trim(), icon: S.draft.icon, color: S.draft.color, prevPaid, prevTaken, guest: !!S.draft.guest };
+  if (await write(() => db.doc('people/' + id).update(change), 'Ficha guardada')) { S.profile = ''; render(); }
+}
+
+async function savePrice() {
+  const cents = Math.round(Number(String(S.priceDraft).replace(/[€\s]/g, '').replace(',', '.')) * 100);
+  if (!(cents >= 5 && cents <= 2000)) return toast('El precio tiene que estar entre 0,05 € y 20 €.');
+  if (await write(() => db.doc('settings/price').set({ cents }), `Precio del café: ${money(cents)}`)) { S.priceDraft = null; render(); }
+}
+
+const ACT = {
+  tab: id => { S.tab = id; S.confirm = ''; window.scrollTo(0, 0); },
+  'price-edit': () => {
+    S.priceDraft = (currentPrice() / 100).toFixed(2).replace('.', ',');
+    setTimeout(() => $('price-input') && $('price-input').select(), 0);
+  },
+  'price-ok': () => { savePrice(); },
+  'price-no': () => { S.priceDraft = null; },
+  payer: id => { S.payer = id; },
+  inc: id => { S.cups[id] = Math.min(20, (S.cups[id] || 0) + 1); },
+  dec: id => { S.cups[id] = Math.max(0, (S.cups[id] || 0) - 1); },
+  all: () => { S.people.filter(p => p.active && !p.guest).forEach(p => { S.cups[p.id] = S.cups[p.id] || 1; }); },
+  none: () => { S.cups = {}; },
+  save: () => { saveRound(); },
+  'cancel-edit': () => resetForm(),
+  'edit-round': id => {
+    const r = S.rounds.find(x => x.id === id);
+    if (!r) return;
+    S.tab = 'apuntar';
+    S.editing = id; S.payer = r.payer; S.cups = { ...r.cups }; S.date = r.date; S.dateTouched = true;
+    setTimeout(() => $('formcard').scrollIntoView({ behavior: 'smooth' }), 0);
+  },
+  ask: id => { S.confirm = id; },
+  no: () => { S.confirm = ''; },
+  'del-round': id => {
+    S.confirm = '';
+    if (S.editing === id) resetForm();
+    write(() => db.doc('rounds/' + id).delete(), 'Ronda borrada');
+  },
+  slice: id => { S.slice = S.slice === id ? '' : id; },
+  day: iso => { S.day = iso; S.confirm = ''; },
+  month: n => { S.month = shiftMonth(S.month, Number(n)); S.day = ''; S.confirm = ''; },
+  'cal-today': () => { S.day = today(); S.month = S.day.slice(0, 7); S.confirm = ''; },
+  'add-day': () => {
+    if (S.editing) resetForm();
+    S.tab = 'apuntar';
+    S.date = S.day; S.dateTouched = true;
+    setTimeout(() => $('formcard').scrollIntoView({ behavior: 'smooth' }), 0);
+  },
+  profile: id => {
+    const p = S.people.find(x => x.id === id);
+    if (!p) return;
+    S.profile = id; S.draft = { name: p.name, drink: p.drink, icon: p.icon, color: p.color, prevPaid: p.prevPaid, prevTaken: p.prevTaken, guest: p.guest };
+    setTimeout(() => $('ed-name') && $('ed-name').focus(), 0);
+  },
+  'pick-icon': key => { S.draft.icon = key; },
+  'pick-color': i => { S.draft.color = Number(i); },
+  'profile-ok': () => { saveProfile(); },
+  'profile-no': () => { S.profile = ''; },
+  toggle: id => {
+    const p = S.people.find(x => x.id === id);
+    if (!p) return;
+    if (p.active) { delete S.cups[id]; if (S.payer === id) S.payer = ''; }
+    write(() => db.doc('people/' + id).update({ active: !p.active }));
+  },
+  'del-person': id => {
+    S.confirm = ''; delete S.cups[id]; if (S.payer === id) S.payer = '';
+    write(() => db.doc('people/' + id).delete(), 'Persona eliminada');
+  }
+};
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  ACT[b.dataset.act](b.dataset.id);
+  render();
+});
+document.addEventListener('input', e => {
+  if (e.target.dataset.draft) S.draft[e.target.dataset.draft] = e.target.value;
+  if (e.target.id === 'price-input') S.priceDraft = e.target.value;
+});
+document.addEventListener('change', e => {
+  if (e.target.dataset.check) { S.draft[e.target.dataset.check] = e.target.checked; render(); return; }
+  if (e.target.id === 'date') { S.date = e.target.value; S.dateTouched = true; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.target.dataset.draft && e.key === 'Enter') saveProfile();
+  if (e.target.id === 'price-input' && e.key === 'Enter') savePrice();
+});
+$('addform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('newname').value.trim();
+  if (!name) return;
+  if (nameTaken(name)) return toast('Ya hay alguien con ese nombre.');
+  if (await write(() => db.collection('people').add({ name, active: true, createdAt: Date.now() }), `${name} se une al café`)) {
+    $('newname').value = '';
+    $('newname').focus();
+  }
+});
+/* Si la página se queda abierta de un día para otro, el día propuesto pasa a ser hoy. */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && !S.dateTouched && S.date !== today()) { S.date = today(); render(); }
+});
+
+/* ---------- Datos ---------- */
+function notice(msg) { $('notice').textContent = msg || ''; $('notice').hidden = !msg; }
+
+function start() {
+  render();
+  db = crearBase(ok => {
+    canWrite = ok;
+    notice(ok ? '' : 'No se pueden leer los datos guardados en este móvil. No se ha borrado nada.');
+    render();
+  });
+  const listen = (name, map) => db.collection(name).onSnapshot(snap => {
+    S[name] = snap.docs.map(d => map(d.id, d.data()));
+    S.loaded[name] = true;
+    render();
+  });
+  listen('people', (id, d) => {
+    const name = String(d.name || 'Sin nombre');
+    return {
+      id, name, active: d.active !== false, createdAt: Number(d.createdAt) || 0, drink: String(d.drink || ''),
+      icon: Object.hasOwn(ICONS, d.icon) ? d.icon : 'taza',
+      color: COLORS[d.color] ? d.color : defaultColor(name),
+      prevPaid: Number(d.prevPaid) || 0, prevTaken: Number(d.prevTaken) || 0, guest: d.guest === true
+    };
+  });
+  listen('rounds', (id, d) => ({ id, date: String(d.date || ''), payer: String(d.payer || ''), cups: d.cups || {}, createdAt: Number(d.createdAt) || 0, price: Number(d.price) || BASE_PRICE }));
+  listen('settings', (id, d) => ({ id, cents: Number(d.cents) || 0 }));
+  db.start();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+start();
+})();
+</script>
+</body>
+</html>
